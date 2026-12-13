@@ -331,14 +331,8 @@ FALLBACK_ROW_JS = r"""
 // An AI step failed (timeout, quota, invalid JSON) after retries -> still save the ticket, but for a human (Manual review).
 const c = $('Context').first().json;
 const f = $('Facts').isExecuted ? $('Facts').first().json : {};
-// Sentiment Analysis has 3 outputs: look at every branch, not only output 0
-let sa = {};
-if ($('Sentiment Analysis').isExecuted) {
-  for (const b of [0, 1, 2]) {
-    const items = $('Sentiment Analysis').all(b);
-    if (items.length) { sa = items[0].json.sentimentAnalysis ?? {}; break; }
-  }
-}
+// Sentiment Analysis has 3 outputs, so reading output 0 is unreliable; Facts (if executed) already holds the sentiment.
+const sa = {};
 return [{ json: {
   delivery_number: c.delivery_number,
   customer_name: c.name,
