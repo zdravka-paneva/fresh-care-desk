@@ -730,7 +730,8 @@
             }
           ]
         },
-        "options": {}
+        "options": {},
+        "includeOtherFields": true
       },
       "id": "a9251207-9d70-5d2b-afa8-b227fc1a054d",
       "name": "Dept: Quality",
@@ -754,7 +755,8 @@
             }
           ]
         },
-        "options": {}
+        "options": {},
+        "includeOtherFields": true
       },
       "id": "3d765266-201c-5f14-b3a8-2493c19d4cd4",
       "name": "Dept: Delivery",
@@ -778,7 +780,8 @@
             }
           ]
         },
-        "options": {}
+        "options": {},
+        "includeOtherFields": true
       },
       "id": "134da8ea-9541-59f0-9e1e-485f86d74029",
       "name": "Dept: Subscription",
@@ -802,7 +805,8 @@
             }
           ]
         },
-        "options": {}
+        "options": {},
+        "includeOtherFields": true
       },
       "id": "1273147c-e09e-5239-8d77-1afb32f8ac6e",
       "name": "Dept: Billing",
@@ -826,7 +830,8 @@
             }
           ]
         },
-        "options": {}
+        "options": {},
+        "includeOtherFields": true
       },
       "id": "001c9638-7ba7-50e3-8063-615f8e73a319",
       "name": "Dept: Other",
@@ -839,7 +844,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Facts for the rules engine. AI only says WHAT the customer wants; numbers come from Context (deliveries).\nconst c = $('Context').first().json;\nconst s = $('Sentiment Analysis').first().json.sentimentAnalysis ?? {};\nconst clamp = (v) => (Number.isFinite(Number(v)) ? Math.max(0, Math.min(1, Math.round(Number(v) * 1000) / 1000)) : null);\nconst sentiment = ['Positive', 'Neutral', 'Negative'].includes(s.category) ? s.category : 'Neutral';\nconst sentiment_strength = clamp(s.strength);\nconst sentiment_confidence = clamp(s.confidence);\nconst department = $json.department;\nreturn [{ json: {\n  department, sentiment, sentiment_strength, sentiment_confidence,\n  negative_strong: sentiment === 'Negative' && sentiment_strength !== null && sentiment_strength >= 0.8,\n  is_complaint: department === 'Quality & missing items',\n  days: c.days_since_delivery,\n  amount: c.box_amount_eur,\n} }];\n"
+        "jsCode": "// Facts for the rules engine. AI only says WHAT the customer wants; numbers come from Context (deliveries).\nconst c = $('Context').first().json;\n// Sentiment Analysis has 3 outputs (Positive/Neutral/Negative): the result travels with the item\n// (Text Classifier and the \"Dept:\" Set nodes keep all fields), so read it from $json, not from output 0.\nconst s = $json.sentimentAnalysis ?? {};\nconst clamp = (v) => (Number.isFinite(Number(v)) ? Math.max(0, Math.min(1, Math.round(Number(v) * 1000) / 1000)) : null);\nconst sentiment = ['Positive', 'Neutral', 'Negative'].includes(s.category) ? s.category : 'Neutral';\nconst sentiment_strength = clamp(s.strength);\nconst sentiment_confidence = clamp(s.confidence);\nconst department = $json.department;\nreturn [{ json: {\n  department, sentiment, sentiment_strength, sentiment_confidence,\n  negative_strong: sentiment === 'Negative' && sentiment_strength !== null && sentiment_strength >= 0.8,\n  is_complaint: department === 'Quality & missing items',\n  days: c.days_since_delivery,\n  amount: c.box_amount_eur,\n} }];\n"
       },
       "id": "e3aff7f0-5ad5-5861-9c26-3720c433d4ef",
       "name": "Facts",
@@ -1734,7 +1739,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// An AI step failed (timeout, quota, invalid JSON) after retries -> still save the ticket, but for a human (Manual review).\nconst c = $('Context').first().json;\nconst f = $('Facts').isExecuted ? $('Facts').first().json : {};\nconst sa = $('Sentiment Analysis').isExecuted ? ($('Sentiment Analysis').first().json.sentimentAnalysis ?? {}) : {};\nreturn [{ json: {\n  delivery_number: c.delivery_number,\n  customer_name: c.name,\n  customer_email: c.email,\n  message: c.message,\n  photo_path: c.photo_path,\n  photo_description: c.photo_description,\n  department: f.department ?? null,\n  sentiment: f.sentiment ?? null,\n  sentiment_strength: f.sentiment_strength ?? null,\n  sentiment_confidence: f.sentiment_confidence ?? null,\n  urgency: f.negative_strong ? 'High' : 'Medium',\n  compensation_requested: false,\n  injection_detected: false,\n  days_since_delivery: c.days_since_delivery,\n  box_amount_eur: c.box_amount_eur,\n  rule_applied: 'ERR',\n  status: 'Manual review',\n  status_reason: 'AI стъпка не отговори или върна невалиден JSON след повторните опити (виж error_log) → ръчен преглед.',\n  handled_by: 'n8n (автоматично)',\n  ai_raw: { error: $('Log AI error').first().json.error_message ?? null, sentiment: sa },\n  policy_version: 'v1.0-2026-12-13',\n} }];\n"
+        "jsCode": "// An AI step failed (timeout, quota, invalid JSON) after retries -> still save the ticket, but for a human (Manual review).\nconst c = $('Context').first().json;\nconst f = $('Facts').isExecuted ? $('Facts').first().json : {};\n// Sentiment Analysis has 3 outputs: look at every branch, not only output 0\nlet sa = {};\nif ($('Sentiment Analysis').isExecuted) {\n  for (const b of [0, 1, 2]) {\n    const items = $('Sentiment Analysis').all(b);\n    if (items.length) { sa = items[0].json.sentimentAnalysis ?? {}; break; }\n  }\n}\nreturn [{ json: {\n  delivery_number: c.delivery_number,\n  customer_name: c.name,\n  customer_email: c.email,\n  message: c.message,\n  photo_path: c.photo_path,\n  photo_description: c.photo_description,\n  department: f.department ?? null,\n  sentiment: f.sentiment ?? null,\n  sentiment_strength: f.sentiment_strength ?? null,\n  sentiment_confidence: f.sentiment_confidence ?? null,\n  urgency: f.negative_strong ? 'High' : 'Medium',\n  compensation_requested: false,\n  injection_detected: false,\n  days_since_delivery: c.days_since_delivery,\n  box_amount_eur: c.box_amount_eur,\n  rule_applied: 'ERR',\n  status: 'Manual review',\n  status_reason: 'AI стъпка не отговори или върна невалиден JSON след повторните опити (виж error_log) → ръчен преглед.',\n  handled_by: 'n8n (автоматично)',\n  ai_raw: { error: $('Log AI error').first().json.error_message ?? null, sentiment: sa },\n  policy_version: 'v1.0-2026-12-13',\n} }];\n"
       },
       "id": "d6853e24-3009-515d-a041-926691aacf7d",
       "name": "Fallback ticket row",

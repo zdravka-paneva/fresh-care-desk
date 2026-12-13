@@ -221,7 +221,9 @@ return [{ json: {
 FACTS_JS = r"""
 // Facts for the rules engine. AI only says WHAT the customer wants; numbers come from Context (deliveries).
 const c = $('Context').first().json;
-const s = $('Sentiment Analysis').first().json.sentimentAnalysis ?? {};
+// Sentiment Analysis has 3 outputs (Positive/Neutral/Negative): the result travels with the item
+// (Text Classifier and the "Dept:" Set nodes keep all fields), so read it from $json, not from output 0.
+const s = $json.sentimentAnalysis ?? {};
 const clamp = (v) => (Number.isFinite(Number(v)) ? Math.max(0, Math.min(1, Math.round(Number(v) * 1000) / 1000)) : null);
 const sentiment = ['Positive', 'Neutral', 'Negative'].includes(s.category) ? s.category : 'Neutral';
 const sentiment_strength = clamp(s.strength);
@@ -329,7 +331,14 @@ FALLBACK_ROW_JS = r"""
 // An AI step failed (timeout, quota, invalid JSON) after retries -> still save the ticket, but for a human (Manual review).
 const c = $('Context').first().json;
 const f = $('Facts').isExecuted ? $('Facts').first().json : {};
-const sa = $('Sentiment Analysis').isExecuted ? ($('Sentiment Analysis').first().json.sentimentAnalysis ?? {}) : {};
+// Sentiment Analysis has 3 outputs: look at every branch, not only output 0
+let sa = {};
+if ($('Sentiment Analysis').isExecuted) {
+  for (const b of [0, 1, 2]) {
+    const items = $('Sentiment Analysis').all(b);
+    if (items.length) { sa = items[0].json.sentimentAnalysis ?? {}; break; }
+  }
+}
 return [{ json: {
   delivery_number: c.delivery_number,
   customer_name: c.name,
@@ -476,7 +485,7 @@ def build(root):
                                          ("Subscription & account", "Subscription"),
                                          ("Billing & payments", "Billing"), ("Other", "Other")]):
         nm = f"Dept: {short}"
-        SET(w, nm, [("department", label, "string")], (23, -0.2 + i * 0.7), include_other=False)
+        SET(w, nm, [("department", label, "string")], (23, -0.2 + i * 0.7))  # keeps sentimentAnalysis
         dept_nodes.append(nm)
     CODE(w, "Facts", FACTS_JS, (24, 1.2))
 
