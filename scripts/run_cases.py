@@ -66,6 +66,7 @@ def main():
     ap.add_argument("--json", action="store_true", help="send all cases as JSON")
     ap.add_argument("--only", help="comma-separated case ids")
     ap.add_argument("--timeout", type=float, default=90)
+    ap.add_argument("--pause", type=float, default=0, help="seconds to wait between cases (rate limit)")
     a = ap.parse_args()
 
     with open(a.cases, encoding="utf-8") as f:
@@ -82,7 +83,9 @@ def main():
         headers[a.header_name] = secret
 
     failed = 0
-    for c in cases:
+    for i, c in enumerate(cases):
+        if i and a.pause:
+            time.sleep(a.pause)
         fields = {k: (os.path.expandvars(v) if isinstance(v, str) else v) for k, v in c.items() if k not in RESERVED}
         missing = [k for k, v in fields.items() if isinstance(v, str) and "${" in v]
         if missing:
