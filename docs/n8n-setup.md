@@ -1,6 +1,6 @@
 # n8n: импорт и ръчни стъпки
 
-Тествано за self-hosted **n8n 2.41.x** (HTTPS). В n8n 2.x промените се пускат в production с **Publish** (не с превключвателя Active от 1.x).
+Целева версия: self-hosted **n8n 2.41.x** (HTTPS). В n8n 2.x промените се пускат в production с **Publish** (не с превключвателя Active от 1.x).
 
 Стойности на ключове никъде в репото и в чата. Всичко по-долу се въвежда само в n8n Credentials, в Supabase SQL Editor или във Vercel env.
 
