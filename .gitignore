@@ -1,0 +1,19 @@
+# deps / build
+node_modules/
+.next/
+out/
+build/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+
+# env & secrets
+.env*
+!.env.example
+.vercel/
+.claude/settings.local.json
+
+# misc
+.DS_Store
+npm-debug.log*
+test-data/private/
