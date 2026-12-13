@@ -26,7 +26,6 @@ export default function Dashboard({ session, staff, onSignOut }: { session: Sess
   const [fUrg, setFUrg] = useState("");
   const [onlyOpen, setOnlyOpen] = useState(false);
   const [tab, setTab] = useState<Tab>("tickets");
-  const [logs, setLogs] = useState<LogRow[]>([]);
 
   const fetchTickets = useCallback(
     () => sb.from("tickets").select(TICKET_COLUMNS).order("created_at", { ascending: false }).limit(300),
@@ -62,11 +61,18 @@ export default function Dashboard({ session, staff, onSignOut }: { session: Sess
     return () => { sb.removeChannel(ch); };
   }, [sb, fetchTickets, applyResult]);
 
+  const [logsFor, setLogsFor] = useState<{ tab: Tab; rows: LogRow[]; failed: boolean } | null>(null);
   useEffect(() => {
     if (tab !== "security" && tab !== "errors") return;
+    let alive = true;
     const table = tab === "security" ? "security_log" : "error_log";
-    sb.from(table).select("*").order("created_at", { ascending: false }).limit(50).then(({ data }) => setLogs((data ?? []) as LogRow[]));
+    sb.from(table).select("*").order("created_at", { ascending: false }).limit(50)
+      .then(({ data, error }) => { if (alive) setLogsFor({ tab, rows: (data ?? []) as LogRow[], failed: !!error }); });
+    return () => { alive = false; };
   }, [tab, sb]);
+  // Only rows that belong to the open tab (never the other table's rows under these headers)
+  const logs = logsFor && logsFor.tab === tab ? logsFor.rows : [];
+  const logsFailed = !!logsFor && logsFor.tab === tab && logsFor.failed;
 
   const open = useMemo(() => tickets.filter((t) => !CLOSED_STATUSES.includes(t.status)), [tickets]);
   const stats = useMemo(() => ({
@@ -131,6 +137,7 @@ export default function Dashboard({ session, staff, onSignOut }: { session: Sess
 
       {tab === "assistant" && staff?.role === "manager" && <AssistantChat session={session} />}
 
+      {(tab === "security" || tab === "errors") && logsFailed && <div className="mb-3"><Alert>Журналът не можа да се зареди. Опитайте отново.</Alert></div>}
       {(tab === "security" || tab === "errors") && (
         <div className="overflow-x-auto rounded-2xl border border-gray-200 bg-white">
           <table className="min-w-full text-sm">

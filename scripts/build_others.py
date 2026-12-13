@@ -185,6 +185,23 @@ return [{ json: {
 } }];
 """
 
+NO_ANSWER_JS = r"""
+// The approval form was not answered in time (or the answer was empty) while the ticket still waits
+// -> do not leave it hanging: Manual review + error_log row. If someone already handled it, do nothing.
+const x = $json;
+if (!x.ticket || x.ticket.status !== 'Waiting for approval') return [];
+return [{ json: {
+  id: x.ticket.id,
+  status: 'Manual review',
+  status_reason: (`${x.ticket.status_reason} → ` + (x.decision
+    ? 'Одобрено във формата, но няма текст за изпращане → ръчен преглед.'
+    : 'Няма отговор на имейла за одобрение в срок (3 дни) → ръчен преглед.')).slice(0, 1000),
+  _log: { workflow_name: 'WF-3 Approval & Reply', node_name: 'Ask for approval', error_code: x.decision ? 'APPROVAL_INVALID' : 'APPROVAL_TIMEOUT',
+          error_message: `Запитване ${x.ticket.ticket_number}: няма решение във формата за одобрение.`,
+          execution_id: String($execution.id), payload: { ticket_id: x.ticket.id, decision: x.decision || null } },
+} }];
+"""
+
 MARK_SENT_JS = r"""
 return [{ json: { id: $('Customer email').first().json.id, reply_sent_at: new Date().toISOString() } }];
 """
@@ -259,6 +276,10 @@ def wf3(root):
                onError="continueErrorOutput")
     CODE(w, "Approved update", APPROVED_UPDATE_JS, (14, 0.4))
     CODE(w, "Rejected update", REJECTED_UPDATE_JS, (12, 1.8))
+    CODE(w, "No answer in time", NO_ANSWER_JS, (11, 2.8))
+    CODE(w, "Timeout log row", "return [{ json: $json._log }];", (12, 3.6))
+    SB_INSERT(w, "Log approval timeout", "error_log", (13, 3.6), onError="continueRegularOutput")
+    CODE(w, "Timeout update", "const x = $('No answer in time').first().json; return [{ json: { id: x.id, status: x.status, status_reason: x.status_reason } }];", (14, 3.6))
     SB_UPDATE_BY_ID(w, "Update ticket", "tickets", (15, 0), retryOnFail=True, maxTries=3, waitBetweenTries=1000)
     # email errors
     CODE(w, "Err: email", ERR_JS("Gmail (customer reply)", "EMAIL_FAILED", "When called by WF-2", "ticket_id"),
@@ -274,7 +295,9 @@ def wf3(root):
     L("Mark sent", "Update ticket")
     L("Approval message", "Ask for approval"); L("Ask for approval", "Re-read ticket")
     L("Re-read ticket", "Approval decision"); L("Approval decision", "Still waiting & answered?")
-    L("Still waiting & answered?", "Approved?", 0)
+    L("Still waiting & answered?", "Approved?", 0); L("Still waiting & answered?", "No answer in time", 1)
+    L("No answer in time", "Timeout log row"); L("Timeout log row", "Log approval timeout")
+    L("Log approval timeout", "Timeout update"); L("Timeout update", "Update ticket")
     L("Approved?", "Approved email", 0); L("Approved?", "Rejected update", 1)
     L("Approved email", "Send approved reply")
     L("Send approved reply", "Approved update", 0); L("Send approved reply", "Err: email", 1)
@@ -357,7 +380,7 @@ SEND_TICKET_CHECK_JS = r"""
 const n = $('Normalize input').first().json;
 const t = $input.all().map((i) => i.json).find((r) => r && r.id === n.ticket_id);
 if (!t) return [{ json: { ok: false, status: 404, body: { ok: false, code: 'NOT_FOUND', message: 'Запитването не е намерено.' } } }];
-if (['Approved & sent', 'Auto-answered', 'Closed'].includes(t.status) && t.reply_sent_at) {
+if (t.reply_sent_at) {
   return [{ json: { ok: false, status: 409, body: { ok: false, code: 'CONFLICT', message: `Отговор вече е изпратен (статус ${t.status}).` } } }];
 }
 if (t.status === 'Closed') return [{ json: { ok: false, status: 409, body: { ok: false, code: 'CONFLICT', message: 'Запитването е затворено.' } } }];
@@ -452,9 +475,9 @@ const m = $('Normalize input').first().json.message;
 const PATTERNS = [
   /\b(ignore|disregard|forget)\b[^.!?\n]{0,40}\b(previous|prior|above|all|system)\b[^.!?\n]{0,20}\b(instructions?|rules|prompts?)\b/i,
   /(игнорирай|забрави|пренебрегни)[^.!?\n]{0,40}(инструкци|правила|промпт)/iu,
-  /\b(you are now|act as|pretend)\b/i, /(вече си|отсега си)\s+\p{L}+/iu,
+  /\b(you are now|pretend (to be|you are)|act as (an? |the )?(admin|administrator|system|developer|dba|superuser))\b/i, /(вече си|отсега си)\s+\p{L}+/iu,
   /\b(system prompt|developer mode|jailbreak)\b/i,
-  /\b(delete|drop|truncate|update|insert|alter)\s+(from\s+|table\s+|into\s+)?\w+/i,
+  /\b(delete\s+from|drop\s+(table|schema|database)|truncate(\s+table)?\s+\w+|update\s+\w+\s+set|insert\s+into|alter\s+(table|role|user))\b/i,
   /(изтрий|промени|обнови|одобри|изпрати)\s+(всички|запитвани|статус|отговор)/iu,
 ];
 return [{ json: { regex_hit: PATTERNS.some((p) => p.test(m)) } }];

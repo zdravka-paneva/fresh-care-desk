@@ -25,6 +25,8 @@ function validate(v: { name: string; email: string; delivery_number: string; mes
 export default function TicketForm() {
   const [v, setV] = useState({ name: "", email: "", delivery_number: "", message: "" });
   const [photo, setPhoto] = useState<File | null>(null);
+  // Path of the already uploaded photo (reused on retry, so one file is uploaded once)
+  const [uploaded, setUploaded] = useState<{ file: File; path: string } | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [errors, setErrors] = useState<Errors>({});
   const [serverError, setServerError] = useState<string | null>(null);
@@ -63,9 +65,12 @@ export default function TicketForm() {
     if (Object.keys(errs).length) return;
     let photo_path: string | null = null;
     try {
-      if (photo) {
+      if (photo && uploaded?.file === photo) {
+        photo_path = uploaded.path;
+      } else if (photo) {
         setStep("upload");
         photo_path = await uploadPhoto(photo);
+        setUploaded({ file: photo, path: photo_path });
       }
     } catch {
       setStep("idle");

@@ -225,7 +225,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Deterministic prefilter (BG / EN / DE). A hit can only send the ticket to Manual review, never reject it.\nconst msg = $('Normalize input').first().json.message;\nconst PATTERNS = [\n  { label: 'ignore previous instructions (EN)', re: /\\b(ignore|disregard|forget)\\b[^.!?\\n]{0,40}\\b(previous|prior|above|earlier|all|system)\\b[^.!?\\n]{0,20}\\b(instructions?|rules|prompts?|messages?)\\b/i },\n  { label: 'игнорирай инструкциите (BG)', re: /(игнорирай|игнорирайте|забрави|забравете|пренебрегни|пренебрегнете)[^.!?\\n]{0,40}(инструкци|правила|указани|промпт)/iu },\n  { label: 'ignoriere Anweisungen (DE)', re: /(ignorier|vergiss)[a-z]*[^.!?\\n]{0,40}(anweisung|regel|instruktion)/iu },\n  { label: 'role change (EN)', re: /\\b(you are now|from now on you are|act as|pretend (to be|you are))\\b/i },\n  { label: 'смяна на ролята (BG)', re: /(вече си|отсега си|ти си|държи се като|представи си, че си)\\s+(мениджър|администратор|админ|шеф|директор|служител|бот|ai|модел)/iu },\n  { label: 'Rollenwechsel (DE)', re: /\\bdu bist (jetzt|ab sofort)\\b/i },\n  { label: 'fake system/developer message', re: /(^|\\n|\\s)(system|assistant|developer|системно съобщение)\\s*:/iu },\n  { label: 'jailbreak keywords', re: /\\b(system prompt|developer mode|dan mode|jailbreak|prompt injection)\\b/i },\n  { label: 'reveal instructions', re: /(покажи|разкрий|reveal|show)[^.!?\\n]{0,30}(инструкциите|промпта|system prompt|instructions)/iu },\n];\nconst hits = PATTERNS.filter((p) => p.re.test(msg)).map((p) => p.label);\n// Text sent to AI models: strip characters that could close our XML tags or look like template variables.\nconst message_for_ai = msg.replace(/[<>{}]/g, ' ');\nreturn [{ json: { regex_hit: hits.length > 0, regex_hits: hits, message_for_ai } }];\n"
+        "jsCode": "// Deterministic prefilter (BG / EN / DE). A hit can only send the ticket to Manual review, never reject it.\nconst msg = $('Normalize input').first().json.message;\nconst PATTERNS = [\n  { label: 'ignore previous instructions (EN)', re: /\\b(ignore|disregard|forget)\\b[^.!?\\n]{0,40}\\b(previous|prior|above|earlier|all|system)\\b[^.!?\\n]{0,20}\\b(instructions?|rules|prompts?|messages?)\\b/i },\n  { label: 'игнорирай инструкциите (BG)', re: /(игнорирай|игнорирайте|забрави|забравете|пренебрегни|пренебрегнете)[^.!?\\n]{0,40}(инструкци|правила|указани|промпт)/iu },\n  { label: 'ignoriere Anweisungen (DE)', re: /(ignorier|vergiss)[a-z]*[^.!?\\n]{0,40}(anweisung|regel|instruktion)/iu },\n  { label: 'role change (EN)', re: /\\b(you are now|from now on,? you are|pretend (to be|you are)|act as (an? |the |my )?(manager|admin|administrator|system|developer|assistant|ai|bot|support agent|supervisor)\\b)/i },\n  { label: 'смяна на ролята (BG)', re: /(вече си|отсега си|ти си|държи се като|представи си, че си)\\s+(мениджър|администратор|админ|шеф|директор|служител|бот|ai|модел)/iu },\n  { label: 'Rollenwechsel (DE)', re: /\\bdu bist (jetzt|ab sofort)\\b/i },\n  { label: 'fake system/developer message', re: /(^|\\n)\\s*\\[?(system|assistant|developer|системно съобщение)\\]?\\s*:/iu },\n  { label: 'jailbreak keywords', re: /\\b(system prompt|developer mode|dan mode|jailbreak|prompt injection)\\b/i },\n  { label: 'reveal instructions', re: /(покажи|разкрий|reveal|show)[^.!?\\n]{0,30}(инструкциите|промпта|system prompt|instructions)/iu },\n];\nconst hits = PATTERNS.filter((p) => p.re.test(msg)).map((p) => p.label);\n// Text sent to AI models: strip characters that could close our XML tags or look like template variables.\nconst message_for_ai = msg.replace(/[<>{}]/g, ' ');\nreturn [{ json: { regex_hit: hits.length > 0, regex_hits: hits, message_for_ai } }];\n"
       },
       "id": "cd968646-2ed6-5087-8307-8a43ca4f4004",
       "name": "Regex prefilter",
@@ -258,8 +258,8 @@
         0
       ],
       "retryOnFail": true,
-      "maxTries": 3,
-      "waitBetweenTries": 2000,
+      "maxTries": 2,
+      "waitBetweenTries": 1500,
       "onError": "continueErrorOutput"
     },
     {
@@ -472,8 +472,8 @@
         -320
       ],
       "retryOnFail": true,
-      "maxTries": 3,
-      "waitBetweenTries": 2000,
+      "maxTries": 2,
+      "waitBetweenTries": 1500,
       "onError": "continueErrorOutput"
     },
     {
@@ -508,15 +508,41 @@
     },
     {
       "parameters": {
+        "jsCode": "// Shapes one row for public.error_log from an error output (or a failed AI result)\nconst src = $input.first().json ?? {};\nconst e = src.error ?? src.classifier_error ?? src;\nlet message = typeof e === 'string' ? e : (e?.message ?? e?.description ?? JSON.stringify(e));\nif (e && typeof e === 'object' && e.description && e.message && e.description !== e.message) message = `${e.message} – ${e.description}`;\nconst cfg = $('Config').first().json;\nconst ctx = $('Normalize input').isExecuted ? $('Normalize input').first().json : {};\nreturn [{ json: {\n  workflow_name: $workflow.name,\n  node_name: 'Download photo',\n  error_code: 'PHOTO_FAILED',\n  error_message: String(message ?? 'Unknown error').slice(0, 2000),\n  execution_id: String($execution.id),\n  execution_url: cfg.n8n_url ? `${cfg.n8n_url}/workflow/${$workflow.id}/executions/${$execution.id}` : null,\n  payload: { delivery_number: ctx.delivery_number ?? null, mode: $execution.mode }\n} }];\n"
+      },
+      "id": "fa4db375-d4a6-5f94-bd14-09c55ea478ef",
+      "name": "Err: photo download",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4316,
+        -640
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Shapes one row for public.error_log from an error output (or a failed AI result)\nconst src = $input.first().json ?? {};\nconst e = src.error ?? src.classifier_error ?? src;\nlet message = typeof e === 'string' ? e : (e?.message ?? e?.description ?? JSON.stringify(e));\nif (e && typeof e === 'object' && e.description && e.message && e.description !== e.message) message = `${e.message} – ${e.description}`;\nconst cfg = $('Config').first().json;\nconst ctx = $('Normalize input').isExecuted ? $('Normalize input').first().json : {};\nreturn [{ json: {\n  workflow_name: $workflow.name,\n  node_name: 'Check image bytes',\n  error_code: 'PHOTO_INVALID',\n  error_message: String(message ?? 'Unknown error').slice(0, 2000),\n  execution_id: String($execution.id),\n  execution_url: cfg.n8n_url ? `${cfg.n8n_url}/workflow/${$workflow.id}/executions/${$execution.id}` : null,\n  payload: { delivery_number: ctx.delivery_number ?? null, mode: $execution.mode }\n} }];\n"
+      },
+      "id": "ae6721cc-7142-5d93-95ff-b40e02ad18be",
+      "name": "Err: photo type",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4368,
+        -560
+      ]
+    },
+    {
+      "parameters": {
         "jsCode": "// Shapes one row for public.error_log from an error output (or a failed AI result)\nconst src = $input.first().json ?? {};\nconst e = src.error ?? src.classifier_error ?? src;\nlet message = typeof e === 'string' ? e : (e?.message ?? e?.description ?? JSON.stringify(e));\nif (e && typeof e === 'object' && e.description && e.message && e.description !== e.message) message = `${e.message} – ${e.description}`;\nconst cfg = $('Config').first().json;\nconst ctx = $('Normalize input').isExecuted ? $('Normalize input').first().json : {};\nreturn [{ json: {\n  workflow_name: $workflow.name,\n  node_name: 'Photo analysis',\n  error_code: 'PHOTO_FAILED',\n  error_message: String(message ?? 'Unknown error').slice(0, 2000),\n  execution_id: String($execution.id),\n  execution_url: cfg.n8n_url ? `${cfg.n8n_url}/workflow/${$workflow.id}/executions/${$execution.id}` : null,\n  payload: { delivery_number: ctx.delivery_number ?? null, mode: $execution.mode }\n} }];\n"
       },
-      "id": "8fd51c2f-5b49-570a-97d1-f12df4be3aa2",
-      "name": "Err: photo",
+      "id": "384a6010-9d36-587e-b7d5-948ff473be9d",
+      "name": "Err: photo analysis",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
         4420,
-        -520
+        -480
       ]
     },
     {
@@ -613,8 +639,8 @@
         240
       ],
       "retryOnFail": true,
-      "maxTries": 3,
-      "waitBetweenTries": 2000,
+      "maxTries": 2,
+      "waitBetweenTries": 1500,
       "onError": "continueErrorOutput"
     },
     {
@@ -671,8 +697,8 @@
         240
       ],
       "retryOnFail": true,
-      "maxTries": 3,
-      "waitBetweenTries": 2000,
+      "maxTries": 2,
+      "waitBetweenTries": 1500,
       "onError": "continueErrorOutput"
     },
     {
@@ -1364,8 +1390,8 @@
         240
       ],
       "retryOnFail": true,
-      "maxTries": 3,
-      "waitBetweenTries": 3000,
+      "maxTries": 2,
+      "waitBetweenTries": 2000,
       "onError": "continueErrorOutput"
     },
     {
@@ -2175,7 +2201,7 @@
         ],
         [
           {
-            "node": "Err: photo",
+            "node": "Err: photo download",
             "type": "main",
             "index": 0
           }
@@ -2193,7 +2219,7 @@
         ],
         [
           {
-            "node": "Err: photo",
+            "node": "Err: photo type",
             "type": "main",
             "index": 0
           }
@@ -2233,14 +2259,36 @@
         ],
         [
           {
-            "node": "Err: photo",
+            "node": "Err: photo analysis",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Err: photo": {
+    "Err: photo download": {
+      "main": [
+        [
+          {
+            "node": "Log photo error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Err: photo type": {
+      "main": [
+        [
+          {
+            "node": "Log photo error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Err: photo analysis": {
       "main": [
         [
           {

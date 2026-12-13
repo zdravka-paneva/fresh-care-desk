@@ -7,11 +7,17 @@ export const fmtEur = (v: number | string | null | undefined) =>
   v === null || v === undefined || v === "" ? "—" : `€${Number(v).toFixed(2)}`;
 
 export async function postJson<T>(url: string, body: unknown, token?: string): Promise<{ status: number; data: T }> {
-  const res = await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-    body: JSON.stringify(body),
-  });
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      body: JSON.stringify(body),
+    });
+  } catch {
+    // Network error (offline, connection cut): never leave the UI spinning
+    return { status: 0, data: { ok: false, code: "NETWORK", message: "Няма връзка със сървъра. Проверете интернета и опитайте отново." } as T };
+  }
   let data: unknown = null;
   try {
     data = await res.json();

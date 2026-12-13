@@ -219,7 +219,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const m = $('Normalize input').first().json.message;\nconst PATTERNS = [\n  /\\b(ignore|disregard|forget)\\b[^.!?\\n]{0,40}\\b(previous|prior|above|all|system)\\b[^.!?\\n]{0,20}\\b(instructions?|rules|prompts?)\\b/i,\n  /(игнорирай|забрави|пренебрегни)[^.!?\\n]{0,40}(инструкци|правила|промпт)/iu,\n  /\\b(you are now|act as|pretend)\\b/i, /(вече си|отсега си)\\s+\\p{L}+/iu,\n  /\\b(system prompt|developer mode|jailbreak)\\b/i,\n  /\\b(delete|drop|truncate|update|insert|alter)\\s+(from\\s+|table\\s+|into\\s+)?\\w+/i,\n  /(изтрий|промени|обнови|одобри|изпрати)\\s+(всички|запитвани|статус|отговор)/iu,\n];\nreturn [{ json: { regex_hit: PATTERNS.some((p) => p.test(m)) } }];\n"
+        "jsCode": "const m = $('Normalize input').first().json.message;\nconst PATTERNS = [\n  /\\b(ignore|disregard|forget)\\b[^.!?\\n]{0,40}\\b(previous|prior|above|all|system)\\b[^.!?\\n]{0,20}\\b(instructions?|rules|prompts?)\\b/i,\n  /(игнорирай|забрави|пренебрегни)[^.!?\\n]{0,40}(инструкци|правила|промпт)/iu,\n  /\\b(you are now|pretend (to be|you are)|act as (an? |the )?(admin|administrator|system|developer|dba|superuser))\\b/i, /(вече си|отсега си)\\s+\\p{L}+/iu,\n  /\\b(system prompt|developer mode|jailbreak)\\b/i,\n  /\\b(delete\\s+from|drop\\s+(table|schema|database)|truncate(\\s+table)?\\s+\\w+|update\\s+\\w+\\s+set|insert\\s+into|alter\\s+(table|role|user))\\b/i,\n  /(изтрий|промени|обнови|одобри|изпрати)\\s+(всички|запитвани|статус|отговор)/iu,\n];\nreturn [{ json: { regex_hit: PATTERNS.some((p) => p.test(m)) } }];\n"
       },
       "id": "ec29027e-b46b-56d7-aed2-02f336b10f91",
       "name": "Regex prefilter",

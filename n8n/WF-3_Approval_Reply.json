@@ -530,6 +530,60 @@
     },
     {
       "parameters": {
+        "jsCode": "// The approval form was not answered in time (or the answer was empty) while the ticket still waits\n// -> do not leave it hanging: Manual review + error_log row. If someone already handled it, do nothing.\nconst x = $json;\nif (!x.ticket || x.ticket.status !== 'Waiting for approval') return [];\nreturn [{ json: {\n  id: x.ticket.id,\n  status: 'Manual review',\n  status_reason: (`${x.ticket.status_reason} → ` + (x.decision\n    ? 'Одобрено във формата, но няма текст за изпращане → ръчен преглед.'\n    : 'Няма отговор на имейла за одобрение в срок (3 дни) → ръчен преглед.')).slice(0, 1000),\n  _log: { workflow_name: 'WF-3 Approval & Reply', node_name: 'Ask for approval', error_code: x.decision ? 'APPROVAL_INVALID' : 'APPROVAL_TIMEOUT',\n          error_message: `Запитване ${x.ticket.ticket_number}: няма решение във формата за одобрение.`,\n          execution_id: String($execution.id), payload: { ticket_id: x.ticket.id, decision: x.decision || null } },\n} }];\n"
+      },
+      "id": "afc2618b-ef9a-54cb-a3f7-64e27cbc7073",
+      "name": "No answer in time",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2860,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: $json._log }];\n"
+      },
+      "id": "1b128526-e9cf-5e2e-8ea1-5f9767f242c5",
+      "name": "Timeout log row",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3120,
+        720
+      ]
+    },
+    {
+      "parameters": {
+        "tableId": "error_log",
+        "dataToSend": "autoMapInputData"
+      },
+      "id": "ec7ff4ac-29f4-55d0-88f4-60129690f287",
+      "name": "Log approval timeout",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        3380,
+        720
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const x = $('No answer in time').first().json; return [{ json: { id: x.id, status: x.status, status_reason: x.status_reason } }];\n"
+      },
+      "id": "b35e2342-77fe-57db-8f99-71115c7248c3",
+      "name": "Timeout update",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3640,
+        720
+      ]
+    },
+    {
+      "parameters": {
         "operation": "update",
         "tableId": "tickets",
         "filters": {
@@ -767,6 +821,57 @@
         [
           {
             "node": "Approved?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "No answer in time",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "No answer in time": {
+      "main": [
+        [
+          {
+            "node": "Timeout log row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Timeout log row": {
+      "main": [
+        [
+          {
+            "node": "Log approval timeout",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log approval timeout": {
+      "main": [
+        [
+          {
+            "node": "Timeout update",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Timeout update": {
+      "main": [
+        [
+          {
+            "node": "Update ticket",
             "type": "main",
             "index": 0
           }

@@ -7,7 +7,7 @@ Next.js (App Router, TS, Tailwind) on Vercel (fra1) · n8n backend · Supabase (
 
 ## Hard rules
 - Public pages call ONLY `/api/*`. The single direct Supabase call from public pages is the photo upload to the private bucket `ticket-photos` (anon: INSERT only, path `incoming/<uuid>.<ext>`).
-- Staff dashboard uses supabase-js with the publishable key + the staff session. All reads go through RLS (`public.is_staff()`).
+- Staff dashboard uses supabase-js with the publishable key + the staff session. All reads go through RLS (`app_private.is_staff()` / `app_private.is_manager()`, schema not exposed to the API).
 - n8n URL and `N8N_WEBHOOK_SECRET` are server-only env vars. Never `NEXT_PUBLIC_` for secrets. Never read `.env*` files.
 - Supabase service role key lives ONLY in n8n Credentials.
 - DB schema changes only via Supabase MCP `apply_migration`; mirror each migration in `supabase/migrations/`. No handwritten SQL.
@@ -25,9 +25,10 @@ POST /api/tickets (application/json)
   {name: 2..100, email: email ≤254, delivery_number: /^FB-\d{5}$/i (uppercased), message: 5..2000,
    photo_path?: /^incoming\/[0-9a-f-]{36}\.(jpg|png|webp)$/}
   -> n8n POST {N8N_BASE_URL}/webhook/fcd-intake  header X-Webhook-Secret
-  200 {ok:true, ticket_number:"FCD-100001", expected_response:"до 1 работен ден"|"до 4 работни часа"}
+  200 {ok:true, ticket_number:"FCD-100001", expected_response:"до 1 работен ден"|"до 4 работни часа"|"до няколко минути – отговорът идва на имейла ви"}
   4xx/5xx {ok:false, code, message}
-  codes: VALIDATION(400), DELIVERY_NOT_FOUND(422), RATE_LIMITED(429), INTERNAL(500)
+  codes: VALIDATION(400), DELIVERY_NOT_FOUND(422), RATE_LIMITED(429), INTERNAL(500), TIMEOUT(504: n8n did not answer in 55 s – the ticket may still be saved)
+  Browser-only code (no HTTP call possible): NETWORK
 
 POST /api/track (application/json) {ticket_number: /^FCD-\d{6}$/, email}
   -> n8n POST /webhook/fcd-track
