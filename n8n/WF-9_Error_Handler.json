@@ -1,0 +1,190 @@
+{
+  "name": "WF-9 Error Handler",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## WF-9 Error Handler\nSelected as **Settings → Error Workflow** in WF-1…WF-7.\nWrites to `error_log` and sends a Gmail notification. Fires only for production (active/webhook/schedule) executions, not for manual test runs.",
+        "height": 160,
+        "width": 640,
+        "color": 5
+      },
+      "id": "8eff8ee1-ba9a-5674-b015-35f1901736c2",
+      "name": "Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -260,
+        -440
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "71285681-59be-5b4b-9fcb-010ace7b41dc",
+      "name": "Error Trigger",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "6a1e5589-e533-527d-931d-7e95a00897f1",
+              "name": "admin_email",
+              "value": "CHANGE_ME_admin@example.com",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {},
+        "includeOtherFields": true
+      },
+      "id": "0b2d4fa3-13db-5546-92db-e21113419319",
+      "name": "Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        260,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Error Trigger payload -> public.error_log row + notification text\nconst d = $('Error Trigger').first().json;\nconst ex = d.execution ?? {};\nconst err = ex.error ?? d.trigger?.error ?? {};\nconst row = {\n  workflow_name: d.workflow?.name ?? null,\n  node_name: ex.lastNodeExecuted ?? err.node?.name ?? null,\n  error_code: 'UNHANDLED',\n  error_message: String(err.message ?? err.description ?? 'Unknown error').slice(0, 2000),\n  execution_id: ex.id != null ? String(ex.id) : null,\n  execution_url: ex.url ?? null,\n  payload: { mode: ex.mode ?? null, workflow_id: d.workflow?.id ?? null, retry_of: ex.retryOf ?? null },\n};\nreturn [{ json: { ...row,\n  to: $('Config').first().json.admin_email,\n  subject: `[Fresh Care Desk] Грешка в ${row.workflow_name ?? 'workflow'}`,\n  body: `Workflow: ${row.workflow_name}\\nНод: ${row.node_name}\\nГрешка: ${row.error_message}\\nИзпълнение: ${row.execution_url ?? row.execution_id}\\nВреме: ${new Date().toISOString()}` } }];\n"
+      },
+      "id": "d9748f4a-4361-58c2-9d25-11859dfbe4e1",
+      "name": "Map error",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        520,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const r = $json; return [{ json: { workflow_name: r.workflow_name, node_name: r.node_name, error_code: r.error_code, error_message: r.error_message, execution_id: r.execution_id, execution_url: r.execution_url, payload: r.payload } }];\n"
+      },
+      "id": "68534863-b45d-5c7b-9a71-b5399da9d268",
+      "name": "error_log row",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        780,
+        -120
+      ]
+    },
+    {
+      "parameters": {
+        "tableId": "error_log",
+        "dataToSend": "autoMapInputData"
+      },
+      "id": "f35086ed-520e-5e33-bcb6-7fd79baee113",
+      "name": "Insert error_log",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        1040,
+        -120
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.to }}",
+        "subject": "={{ $json.subject }}",
+        "emailType": "text",
+        "message": "={{ $json.body }}",
+        "options": {
+          "appendAttribution": false,
+          "senderName": "FreshBox"
+        }
+      },
+      "id": "a2132a0a-2def-5c88-9a68-8c6b5a2555d9",
+      "name": "Notify admin",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        780,
+        160
+      ],
+      "webhookId": "9654a714-9763-5871-8b82-986c1a87ce67",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Map error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Map error": {
+      "main": [
+        [
+          {
+            "node": "error_log row",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Notify admin",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "error_log row": {
+      "main": [
+        [
+          {
+            "node": "Insert error_log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all",
+    "saveManualExecutions": true,
+    "timezone": "Europe/Sofia",
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

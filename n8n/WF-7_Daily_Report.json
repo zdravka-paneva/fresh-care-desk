@@ -1,0 +1,339 @@
+{
+  "name": "WF-7 Daily Report",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## WF-7 Daily Report (extra)\nEvery day at **08:00 Europe/Sofia**: yesterday's tickets and complaints grouped by box type → Summarization Chain → e-mail to the manager. Change `manager_email` in **Config**.",
+        "height": 160,
+        "width": 640,
+        "color": 5
+      },
+      "id": "473eb3c4-03b1-58ab-8a40-794d88f401e0",
+      "name": "Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -260,
+        -440
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1,
+              "triggerAtHour": 8,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      },
+      "id": "32055d43-2a7a-5c09-877e-9e57aa7f9f7c",
+      "name": "Every day 08:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "aa9330e7-0b7a-5b0c-bea9-0c455b0f34df",
+              "name": "manager_email",
+              "value": "CHANGE_ME_manager@example.com",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {},
+        "includeOtherFields": true
+      },
+      "id": "cc589425-2433-5113-90cc-fa7802d8729e",
+      "name": "Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        260,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// \"Yesterday\" in Europe/Sofia, as UTC ISO strings for the Supabase filter\nconst today = $now.setZone('Europe/Sofia').startOf('day');\nconst start = today.minus({ days: 1 });\nreturn [{ json: { day: start.toISODate(), from: start.toUTC().toISO(), to: today.toUTC().toISO() } }];\n"
+      },
+      "id": "0eba0dcf-9544-5af0-80e6-2301ee4078d5",
+      "name": "Yesterday range",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        520,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "tableId": "tickets",
+        "returnAll": true,
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "created_at",
+              "condition": "gte",
+              "keyValue": "={{ $json.from }}"
+            },
+            {
+              "keyName": "created_at",
+              "condition": "lt",
+              "keyValue": "={{ $json.to }}"
+            }
+          ]
+        }
+      },
+      "id": "b42c4635-453f-5783-9f96-ef87d3a8dfa6",
+      "name": "Yesterday tickets",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        780,
+        0
+      ],
+      "alwaysOutputData": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "tableId": "deliveries",
+        "returnAll": true
+      },
+      "id": "65d1d076-d43c-578f-b543-240628bb5d08",
+      "name": "All deliveries",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        1040,
+        0
+      ],
+      "alwaysOutputData": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000,
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// Groups yesterday's tickets and complaints by box type (numbers computed here, the LLM only writes the text)\nconst r = $('Yesterday range').first().json;\nconst tickets = $('Yesterday tickets').all().map((i) => i.json).filter((t) => t && t.id);\nconst deliveries = Object.fromEntries($('All deliveries').all().map((i) => i.json).filter((d) => d && d.delivery_number).map((d) => [d.delivery_number, d]));\nconst by = {};\nfor (const t of tickets) {\n  const box = deliveries[t.delivery_number]?.box_type ?? 'Unknown';\n  const g = by[box] ??= { box_type: box, tickets: 0, complaints: 0, auto_answered: 0, waiting: 0, rejected: 0, manual: 0, high: 0, compensations: 0, compensation_eur: 0, departments: {} };\n  g.tickets++;\n  if (t.department === 'Quality & missing items') g.complaints++;\n  if (t.status === 'Auto-answered') g.auto_answered++;\n  if (t.status === 'Waiting for approval') g.waiting++;\n  if (t.status === 'Rejected') g.rejected++;\n  if (t.status === 'Manual review') g.manual++;\n  if (t.urgency === 'High') g.high++;\n  if (t.compensation_eur != null) { g.compensations++; g.compensation_eur = Math.round((g.compensation_eur + Number(t.compensation_eur)) * 100) / 100; }\n  g.departments[t.department ?? 'Unknown'] = (g.departments[t.department ?? 'Unknown'] ?? 0) + 1;\n}\nconst groups = Object.values(by).sort((a, b) => b.tickets - a.tickets);\nconst injections = tickets.filter((t) => t.injection_detected).length;\nconst lines = [\n  `Дата: ${r.day}. Общо запитвания: ${tickets.length}. Открити опити за injection: ${injections}.`,\n  ...groups.map((g) => `Кутия ${g.box_type}: ${g.tickets} запитвания, ${g.complaints} рекламации, ${g.auto_answered} автоматични отговора, ${g.waiting} чакат одобрение, ${g.rejected} отказани, ${g.manual} за ръчен преглед, ${g.high} спешни (High), ${g.compensations} компенсации за ${g.compensation_eur.toFixed(2)} €. Отдели: ${Object.entries(g.departments).map(([k, v]) => `${k} ${v}`).join(', ')}.`),\n  ...tickets.slice(0, 40).map((t) => `- ${t.ticket_number} [${deliveries[t.delivery_number]?.box_type ?? '?'}] ${t.department ?? '-'} / ${t.status}: ${String(t.ai_summary ?? '').slice(0, 160)}`),\n];\nreturn [{ json: { day: r.day, total: tickets.length, groups, text: lines.join('\\n') } }];\n"
+      },
+      "id": "a6c430dd-0fde-5113-88f9-edb81a97a399",
+      "name": "Aggregate by box type",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1300,
+        0
+      ],
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "operationMode": "nodeInputJson",
+        "options": {
+          "summarizationMethodAndPrompts": {
+            "values": {
+              "summarizationMethod": "stuff",
+              "prompt": "Ти си анализатор на обслужването на клиенти във FreshBox. Напиши кратък дневен отчет на български за мениджъра (до 180 думи): общ брой запитвания, рекламации и компенсации по вид кутия, спешни случаи и повтарящи се проблеми. Използвай само числата от данните, не измисляй.\n\nДанни:\n\"{text}\"\n\nОТЧЕТ:"
+            }
+          }
+        }
+      },
+      "id": "fff3d4db-b4a1-5450-8eca-1e299e004b29",
+      "name": "Summarize",
+      "type": "@n8n/n8n-nodes-langchain.chainSummarization",
+      "typeVersion": 2,
+      "position": [
+        1560,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-2.5-flash",
+        "options": {
+          "temperature": 0
+        }
+      },
+      "id": "28075543-218d-52a3-9d5a-4528b706480a",
+      "name": "Gemini flash",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        1560,
+        280
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const a = $('Aggregate by box type').first().json;\nconst s = $json;\nconst summary = s.output?.text ?? s.response?.text ?? s.text ?? (typeof s.output === 'string' ? s.output : '');\nconst table = a.groups.length\n  ? a.groups.map((g) => `${g.box_type}: ${g.tickets} запитвания · ${g.complaints} рекламации · ${g.compensations} компенсации (${g.compensation_eur.toFixed(2)} €) · ${g.high} High`).join('\\n')\n  : 'Няма запитвания.';\nreturn [{ json: {\n  to: $('Config').first().json.manager_email,\n  subject: `FreshBox – дневен отчет за ${a.day} (${a.total} запитвания)`,\n  body: `${summary || 'Вчера няма запитвания.'}\\n\\nПо вид кутия:\\n${table}\\n\\n— Fresh Care Desk (автоматичен отчет)`,\n} }];\n"
+      },
+      "id": "63340617-08e7-5d7c-88cc-f7a17d290758",
+      "name": "Report email",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1820,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.to }}",
+        "subject": "={{ $json.subject }}",
+        "emailType": "text",
+        "message": "={{ $json.body }}",
+        "options": {
+          "appendAttribution": false,
+          "senderName": "FreshBox"
+        }
+      },
+      "id": "3308c780-7c6b-59e0-8fc7-9f63ea9b04d1",
+      "name": "Email manager",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        2080,
+        0
+      ],
+      "webhookId": "e572b9d5-a91a-51d3-9a1e-4b2f8b6a886c",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
+    }
+  ],
+  "connections": {
+    "Every day 08:00": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Yesterday range",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Yesterday range": {
+      "main": [
+        [
+          {
+            "node": "Yesterday tickets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Yesterday tickets": {
+      "main": [
+        [
+          {
+            "node": "All deliveries",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "All deliveries": {
+      "main": [
+        [
+          {
+            "node": "Aggregate by box type",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aggregate by box type": {
+      "main": [
+        [
+          {
+            "node": "Summarize",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini flash": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Summarize",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Summarize": {
+      "main": [
+        [
+          {
+            "node": "Report email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Report email": {
+      "main": [
+        [
+          {
+            "node": "Email manager",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all",
+    "saveManualExecutions": true,
+    "timezone": "Europe/Sofia",
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

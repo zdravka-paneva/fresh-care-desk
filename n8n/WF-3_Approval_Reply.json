@@ -1,0 +1,892 @@
+{
+  "name": "WF-3 Approval & Reply",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## WF-3 Approval & Reply\nCalled by WF-2 (and WF-5 never). \n- **Auto-answered** / **Rejected (R5)** → e-mail with `final_reply` to the customer.\n- **Waiting for approval** → Gmail *Send and Wait for Response* (Custom Form: decision, edited reply, comment) → update ticket (status, final reply, handled_by) → e-mail to the customer.\nChange `approver_email` and `app_url` in **Config** after import.",
+        "height": 220,
+        "width": 760,
+        "color": 5
+      },
+      "id": "685f4c41-9421-5338-8735-66f834202a19",
+      "name": "Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -260,
+        -520
+      ]
+    },
+    {
+      "parameters": {
+        "inputSource": "workflowInputs",
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "ticket_id"
+            }
+          ]
+        }
+      },
+      "id": "2bf3f169-08c5-5700-b52f-ef5f335377ed",
+      "name": "When called by WF-2",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "7ca5111a-8585-5d11-8756-f00db6d803f4",
+              "name": "approver_email",
+              "value": "CHANGE_ME_approver@example.com",
+              "type": "string"
+            },
+            {
+              "id": "4317d202-7931-5f39-919e-9c412d7f148b",
+              "name": "app_url",
+              "value": "https://CHANGE-ME.vercel.app",
+              "type": "string"
+            },
+            {
+              "id": "96f7dd2a-c36f-522d-9b3d-d583db97ccf5",
+              "name": "n8n_url",
+              "value": "",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {},
+        "includeOtherFields": true
+      },
+      "id": "dc76708f-77f4-5a2b-b478-9f82de332ba4",
+      "name": "Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        260,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "tableId": "tickets",
+        "limit": 1,
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $('When called by WF-2').first().json.ticket_id }}"
+            }
+          ]
+        }
+      },
+      "id": "4fad5b1f-0037-5128-908c-ebef9f008e21",
+      "name": "Get ticket",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        520,
+        0
+      ],
+      "alwaysOutputData": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000
+    },
+    {
+      "parameters": {
+        "jsCode": "const id = $('When called by WF-2').first().json.ticket_id;\nconst t = $input.all().map((i) => i.json).find((r) => r && r.id === id);\nreturn [{ json: t ? { found: true, ...t } : { found: false, id } }];\n"
+      },
+      "id": "7b85eb41-3422-5275-9e69-7c5c7f096fc7",
+      "name": "Ticket",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        780,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "f4b83056-b6f5-5c44-94a6-aa6e2cb370f6",
+              "leftValue": "={{ $json.found }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "f4b83056-b6f5-5c44-94a6-aa6e2cb370f6",
+      "name": "Found?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1040,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "errorMessage": "=WF-3: запитване {{ $json.id }} не е намерено в tickets."
+      },
+      "id": "5c54d027-d685-5756-afd6-641b29c379f2",
+      "name": "Stop: ticket not found",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        1300,
+        280
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "rules",
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "195174e7-11bd-5b7a-89fa-6ec126e0148c",
+                    "leftValue": "={{ ($json.status === 'Auto-answered' || ($json.status === 'Rejected' && $json.rule_applied === 'R5')) && !!$json.final_reply && !$json.reply_sent_at }}",
+                    "rightValue": "",
+                    "operator": {
+                      "type": "boolean",
+                      "operation": "true",
+                      "singleValue": true
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "reply to customer"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "7fb9548f-7e06-528b-ad0b-08908bc22a30",
+                    "leftValue": "={{ $json.status === 'Waiting for approval' }}",
+                    "rightValue": "",
+                    "operator": {
+                      "type": "boolean",
+                      "operation": "true",
+                      "singleValue": true
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "needs approval"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "41c64d44-facd-536f-b2fc-255462709651",
+      "name": "Route by status",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        1300,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Same e-mail for Auto-answered and for Rejected by R5 (the reply was written by the agent and saved as final_reply)\nconst t = $json;\nreturn [{ json: {\n  id: t.id, to: t.customer_email,\n  subject: `FreshBox – отговор на запитване ${t.ticket_number}`,\n  body: `${t.final_reply}\\n\\n—\\nЗапитване: ${t.ticket_number} · Доставка: ${t.delivery_number}`,\n} }];\n"
+      },
+      "id": "0f447ae0-67de-55a9-817e-fc36e61de3f7",
+      "name": "Customer email",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1560,
+        -200
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.to }}",
+        "subject": "={{ $json.subject }}",
+        "emailType": "text",
+        "message": "={{ $json.body }}",
+        "options": {
+          "appendAttribution": false,
+          "senderName": "FreshBox"
+        }
+      },
+      "id": "0b7510b0-6625-5bbd-a004-302a28ae542f",
+      "name": "Email customer",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1820,
+        -200
+      ],
+      "webhookId": "6539e208-460f-52b4-af3c-c900e78b4017",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: { id: $('Customer email').first().json.id, reply_sent_at: new Date().toISOString() } }];\n"
+      },
+      "id": "f7f4df2e-b4a7-55f1-810b-84156cace313",
+      "name": "Mark sent",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2080,
+        -200
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Message for the approver (Gmail \"Send and Wait for Response\" with a Custom Form)\nconst t = $json;\nconst cfg = $('Config').first().json;\nconst esc = (s) => String(s ?? '').replace(/[<>]/g, '');\nconst body = [\n  `Запитване ${t.ticket_number} чака одобрение.`,\n  '',\n  `Клиент: ${esc(t.customer_name)} <${esc(t.customer_email)}>`,\n  `Доставка: ${t.delivery_number} · ден ${t.days_since_delivery} след доставката · кутия €${Number(t.box_amount_eur).toFixed(2)}`,\n  `Отдел: ${t.department} · Настроение: ${t.sentiment} (${t.sentiment_strength}) · Спешност: ${t.urgency}`,\n  `Решение по политиката: ${t.status_reason}`,\n  '',\n  'Съобщение на клиента:',\n  esc(t.message),\n  t.photo_description ? `\\nСнимка (AI описание): ${esc(t.photo_description)}` : '',\n  '',\n  'AI чернова на отговора:',\n  esc(t.ai_draft_reply),\n  '',\n  'Изберете решение във формата. Ако оставите „Редактиран отговор“ празно, ще се изпрати AI черновата.',\n  cfg.app_url ? `Табло: ${cfg.app_url}/staff` : '',\n].join('\\n');\nreturn [{ json: { ...t, to: cfg.approver_email, subject: `[FreshBox] Одобрение: ${t.ticket_number} (${t.urgency})`, body } }];\n"
+      },
+      "id": "aa7f9531-5269-5059-bfb1-47253befd14c",
+      "name": "Approval message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1560,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "sendAndWait",
+        "sendTo": "={{ $json.to }}",
+        "subject": "={{ $json.subject }}",
+        "message": "={{ $json.body }}",
+        "responseType": "customForm",
+        "defineForm": "fields",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Решение",
+              "fieldType": "dropdown",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Одобри"
+                  },
+                  {
+                    "option": "Откажи"
+                  }
+                ]
+              },
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Редактиран отговор",
+              "fieldType": "textarea",
+              "placeholder": "По желание: редактиран текст на отговора към клиента"
+            },
+            {
+              "fieldLabel": "Коментар",
+              "fieldType": "textarea",
+              "placeholder": "По желание: вътрешен коментар"
+            }
+          ]
+        },
+        "options": {
+          "appendAttribution": false,
+          "limitWaitTime": {
+            "values": {
+              "limitType": "afterTimeInterval",
+              "resumeAmount": 3,
+              "resumeUnit": "days"
+            }
+          }
+        }
+      },
+      "id": "a891f1ef-ba52-5200-9696-aa6f595a85de",
+      "name": "Ask for approval",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1820,
+        200
+      ],
+      "webhookId": "e8963fd1-c948-56e8-9b06-565c942feb39",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "tableId": "tickets",
+        "limit": 1,
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $('Approval message').first().json.id }}"
+            }
+          ]
+        }
+      },
+      "id": "68dcc647-17b2-5638-acca-71d3e444d321",
+      "name": "Re-read ticket",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        2080,
+        200
+      ],
+      "alwaysOutputData": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000
+    },
+    {
+      "parameters": {
+        "jsCode": "// Reads the form answer and re-checks the ticket (it may have been sent or closed from the dashboard meanwhile)\nconst cfg = $('Config').first().json;\nconst before = $('Approval message').first().json;\nconst now = $input.all().map((i) => i.json).find((r) => r && r.id === before.id);\nconst resp = $('Ask for approval').first().json ?? {};\nconst d = resp.data ?? resp;\nconst decision = String(d['Решение'] ?? '').trim();\nconst edited = String(d['Редактиран отговор'] ?? '').trim();\nconst comment = String(d['Коментар'] ?? '').trim().slice(0, 1000);\nconst stillWaiting = !!now && now.status === 'Waiting for approval';\nconst approve = decision === 'Одобри';\nconst reply = (edited.length >= 10 ? edited : String(now?.ai_draft_reply ?? '')).slice(0, 3000);\nlet compensation_eur = null;\nif (approve && now && ['R3', 'R4'].includes(now.rule_applied) && now.box_amount_eur) {\n  const recipes = Number(now.ai_raw?.agent?.affected_recipes) || 1;\n  const perRecipe = Number(now.box_amount_eur) / Math.max(1, Number(now.ai_raw?.recipes_count) || 1);\n  compensation_eur = Math.round(perRecipe * recipes * 100) / 100;\n}\nreturn [{ json: {\n  proceed: stillWaiting && (decision === 'Одобри' || decision === 'Откажи') && (!approve || reply.length >= 10),\n  approve, decision, comment, reply, compensation_eur,\n  ticket: now ?? before, approver: cfg.approver_email,\n} }];\n"
+      },
+      "id": "44d5f826-65c7-57df-bffc-f240bbb05ed3",
+      "name": "Approval decision",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2340,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "fc49b313-17df-57c6-9794-c92f5e9b2063",
+              "leftValue": "={{ $json.proceed }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "fc49b313-17df-57c6-9794-c92f5e9b2063",
+      "name": "Still waiting & answered?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2600,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "75c81a47-5c37-5fcc-af12-3373e4e79003",
+              "leftValue": "={{ $json.approve }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "75c81a47-5c37-5fcc-af12-3373e4e79003",
+      "name": "Approved?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2860,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const x = $json;\nreturn [{ json: {\n  to: x.ticket.customer_email,\n  subject: `FreshBox – отговор на запитване ${x.ticket.ticket_number}`,\n  body: `${x.reply}\\n\\n—\\nЗапитване: ${x.ticket.ticket_number} · Доставка: ${x.ticket.delivery_number}`,\n} }];\n"
+      },
+      "id": "b329381b-495c-5d22-a824-a13a7b71449b",
+      "name": "Approved email",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3120,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.to }}",
+        "subject": "={{ $json.subject }}",
+        "emailType": "text",
+        "message": "={{ $json.body }}",
+        "options": {
+          "appendAttribution": false,
+          "senderName": "FreshBox"
+        }
+      },
+      "id": "a6d8ec42-9a13-59ba-a1f3-059fa5acaa0d",
+      "name": "Send approved reply",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        3380,
+        80
+      ],
+      "webhookId": "aa4560af-6f75-5795-8d71-805e6fe17b09",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const x = $('Approval decision').first().json;\nreturn [{ json: {\n  id: x.ticket.id,\n  status: 'Approved & sent',\n  final_reply: x.reply,\n  handled_by: x.approver,\n  approval_comment: x.comment || null,\n  compensation_eur: x.compensation_eur,\n  reply_sent_at: new Date().toISOString(),\n  status_reason: (`${x.ticket.status_reason} → Одобрено от ${x.approver}` + (x.comment ? `: ${x.comment}` : '') + '; отговорът е изпратен.').slice(0, 1000),\n} }];\n"
+      },
+      "id": "27b25f9c-cbda-5350-a94e-82111d43d772",
+      "name": "Approved update",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3640,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const x = $json;\nreturn [{ json: {\n  id: x.ticket.id,\n  status: 'Rejected',\n  handled_by: x.approver,\n  approval_comment: x.comment || null,\n  status_reason: (`${x.ticket.status_reason} → Отказано от ${x.approver}` + (x.comment ? `: ${x.comment}` : '') + '. Отговорът не е изпратен автоматично.').slice(0, 1000),\n} }];\n"
+      },
+      "id": "e2f0ffa5-0810-5f4c-ad5a-286f948455ea",
+      "name": "Rejected update",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3120,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "tableId": "tickets",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $json.id }}"
+            }
+          ]
+        },
+        "dataToSend": "autoMapInputData"
+      },
+      "id": "a966742a-2bad-588c-a73b-b7e482c4f7d3",
+      "name": "Update ticket",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        3900,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000
+    },
+    {
+      "parameters": {
+        "jsCode": "// Shapes one row for public.error_log from an error output (or a failed AI result)\nconst src = $input.first().json ?? {};\nconst e = src.error ?? src.classifier_error ?? src;\nlet message = typeof e === 'string' ? e : (e?.message ?? e?.description ?? JSON.stringify(e));\nif (e && typeof e === 'object' && e.description && e.message && e.description !== e.message) message = `${e.message} – ${e.description}`;\nconst cfg = $('Config').first().json;\nconst ctx = $('When called by WF-2').isExecuted ? $('When called by WF-2').first().json : {};\nreturn [{ json: {\n  workflow_name: $workflow.name,\n  node_name: 'Gmail (customer reply)',\n  error_code: 'EMAIL_FAILED',\n  error_message: String(message ?? 'Unknown error').slice(0, 2000),\n  execution_id: String($execution.id),\n  execution_url: cfg.n8n_url ? `${cfg.n8n_url}/workflow/${$workflow.id}/executions/${$execution.id}` : null,\n  payload: { ticket_id: ctx.ticket_id ?? null, mode: $execution.mode }\n} }];\n"
+      },
+      "id": "8ba83e4c-7f11-5954-90ac-632359c25343",
+      "name": "Err: email",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2340,
+        -400
+      ]
+    },
+    {
+      "parameters": {
+        "tableId": "error_log",
+        "dataToSend": "autoMapInputData"
+      },
+      "id": "e749795d-3f25-5f54-abd6-5dadad4bc3cb",
+      "name": "Log email error",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        2600,
+        -400
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// The e-mail could not be sent -> do not claim it was; put the ticket in front of a human.\nconst id = $('Approval decision').isExecuted ? $('Approval decision').first().json.ticket.id : $('Customer email').first().json.id;\nreturn [{ json: { id, status: 'Manual review', status_reason: 'Имейлът до клиента не беше изпратен (виж error_log) → ръчен преглед.' } }];\n"
+      },
+      "id": "c3ceb142-63d2-59c8-ae26-34eba18410e5",
+      "name": "Mark email failed",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2860,
+        -400
+      ]
+    }
+  ],
+  "connections": {
+    "When called by WF-2": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Get ticket",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get ticket": {
+      "main": [
+        [
+          {
+            "node": "Ticket",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ticket": {
+      "main": [
+        [
+          {
+            "node": "Found?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Found?": {
+      "main": [
+        [
+          {
+            "node": "Route by status",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Stop: ticket not found",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route by status": {
+      "main": [
+        [
+          {
+            "node": "Customer email",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Approval message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Customer email": {
+      "main": [
+        [
+          {
+            "node": "Email customer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Email customer": {
+      "main": [
+        [
+          {
+            "node": "Mark sent",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Err: email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark sent": {
+      "main": [
+        [
+          {
+            "node": "Update ticket",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Approval message": {
+      "main": [
+        [
+          {
+            "node": "Ask for approval",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ask for approval": {
+      "main": [
+        [
+          {
+            "node": "Re-read ticket",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Re-read ticket": {
+      "main": [
+        [
+          {
+            "node": "Approval decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Approval decision": {
+      "main": [
+        [
+          {
+            "node": "Still waiting & answered?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Still waiting & answered?": {
+      "main": [
+        [
+          {
+            "node": "Approved?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Approved?": {
+      "main": [
+        [
+          {
+            "node": "Approved email",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Rejected update",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Approved email": {
+      "main": [
+        [
+          {
+            "node": "Send approved reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send approved reply": {
+      "main": [
+        [
+          {
+            "node": "Approved update",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Err: email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Approved update": {
+      "main": [
+        [
+          {
+            "node": "Update ticket",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rejected update": {
+      "main": [
+        [
+          {
+            "node": "Update ticket",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Err: email": {
+      "main": [
+        [
+          {
+            "node": "Log email error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log email error": {
+      "main": [
+        [
+          {
+            "node": "Mark email failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark email failed": {
+      "main": [
+        [
+          {
+            "node": "Update ticket",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all",
+    "saveManualExecutions": true,
+    "timezone": "Europe/Sofia",
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

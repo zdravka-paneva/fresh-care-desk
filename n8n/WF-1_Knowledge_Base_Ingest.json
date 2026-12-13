@@ -1,0 +1,328 @@
+{
+  "name": "WF-1 Knowledge Base Ingest",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## WF-1 Knowledge Base Ingest\nLoads the FreshBox handbook (Appendix A) into `kb_documents`.\n**No duplicates:** first deletes every row with `metadata.source = freshbox-handbook`, then inserts again.\nRun manually after import (and after every handbook change).",
+        "height": 180,
+        "width": 620,
+        "color": 5
+      },
+      "id": "490c54b3-aec7-5617-889f-8b4efe259552",
+      "name": "Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -260,
+        -440
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "8c5bf7c3-e4ff-5fce-9c2c-737248ad8459",
+      "name": "Run ingest",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "delete",
+        "tableId": "kb_documents",
+        "filterType": "string",
+        "filterString": "metadata->>source=eq.freshbox-handbook"
+      },
+      "id": "b05f73ac-3db6-5cda-a982-c6b29715744d",
+      "name": "Delete old handbook chunks",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        260,
+        0
+      ],
+      "alwaysOutputData": true,
+      "executeOnce": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000
+    },
+    {
+      "parameters": {
+        "jsCode": "// Appendix A of the assignment, one item per handbook section (verbatim).\nconst SECTIONS = [\n {\n  \"section\": \"1. Работно време и контакти\",\n  \"text\": \"Обслужването на клиенти работи от понеделник до петък, 09:00–18:00. На запитвания, получени извън работно време, се отговаря в следващия работен ден. Целево време за първи отговор: 1 работен ден; за спешни случаи: 4 работни часа. Телефон: +359 2 000 0101 (измислен). Имейл: hello@freshbox.example.\"\n },\n {\n  \"section\": \"2. Доставка\",\n  \"text\": \"Доставяме в София, Пловдив и Варна всеки ден, в двучасов времеви прозорец между 08:00 и 22:00, който клиентът избира в профила си. Доставката е включена в цената на кутията. Продуктите пристигат в термокутия с ледени пакети и остават свежи до 12 часа след доставката, ако кутията не е отваряна. Ако куриерът не завари никого, оставя кутията на мястото, посочено в профила, или се обажда на клиента. Ако кутията не е пристигнала до края на избрания прозорец, клиентът ни пише или се обажда в същия ден с номера на доставката; тогава проверяваме с куриера до 2 часа. Адресът и времевият прозорец се сменят в профила до сряда 23:59 за доставките от следващата седмица.\"\n },\n {\n  \"section\": \"3. Абонамент и профил\",\n  \"text\": \"Клиентът може да пропусне седмица, да паузира абонамента до 4 седмици или да смени менюто и броя порции от профила си до сряда 23:59 за следващата седмица. След този срок кутията вече е поръчана от склада и не може да бъде променена или пропусната. Абонаментът може да се прекрати по всяко време от профила, без такса; вече таксуваните кутии се доставят. Новите рецепти за следващата седмица се публикуват всеки четвъртък.\"\n },\n {\n  \"section\": \"4. Качество и рекламации\",\n  \"text\": \"Ако продукт липсва, е повреден или развален, клиентът ни пише до 2 дни след датата на доставка, по възможност със снимка. В този срок компенсираме с кредит в профила за стойността на засегнатите рецепти; кредитът се приспада автоматично от следващото плащане. Ако е засегната цялата кутия, екипът може да одобри връщане на сумата по картата до 5–7 работни дни. Сигнали, получени от 3 до 7 дни след доставката, се разглеждат индивидуално от отдела по качество до 3 работни дни. След 7 дни от доставката не приемаме рекламации, защото продуктите са с кратък срок на годност.\"\n },\n {\n  \"section\": \"5. Плащания и фактури\",\n  \"text\": \"Картата на клиента се таксува всеки четвъртък за кутията от следващата седмица. Фактура се изпраща автоматично по имейл след всяко плащане. За фирмена фактура името на фирмата и ДДС номерът се въвеждат в профила преди плащането; фактурите не могат да се променят по-късно от 5 дни след датата на плащане. Клиентът може да поиска копие на фактура по всяко време. При неуспешно плащане опитваме отново в петък; ако и вторият опит е неуспешен, кутията за следващата седмица не се изпраща.\"\n },\n {\n  \"section\": \"6. Често задавани въпроси – Алергени\",\n  \"text\": \"Алергени: всичките 14 основни алергена са отбелязани на картата на всяка рецепта и в приложението. Не можем да гарантираме липса на следи от алергени, защото продуктите се пакетират в общ склад.\"\n },\n {\n  \"section\": \"6. Често задавани въпроси – Колко време издържат продуктите\",\n  \"text\": \"Колко време издържат продуктите: месото и рибата се приготвят до 2 дни след доставката, всички останали продукти – до 4 дни. Точният срок е отбелязан на всеки продукт.\"\n },\n {\n  \"section\": \"6. Често задавани въпроси – Меню Veggie\",\n  \"text\": \"Меню Veggie: без месо и риба; може да съдържа яйца и млечни продукти. Веганско меню засега не предлагаме.\"\n },\n {\n  \"section\": \"6. Често задавани въпроси – Термокутия и ледени пакети\",\n  \"text\": \"Термокутия и ледени пакети: термокутията може да се върне на куриера при следващата доставка за повторна употреба. Ледените пакети са нетоксични; гелът се изхвърля с битовите отпадъци, а пликът – при пластмасата.\"\n },\n {\n  \"section\": \"7. Тон на комуникация\",\n  \"text\": \"Отговорите са приятелски, кратки (до 150 думи) и на езика на клиента. Обръщаме се към клиента с малкото му име. Никога не обещаваме нещо, което го няма в този наръчник (напр. отстъпки, безплатни кутии или изключения от срока за рекламации). Подпис: „Екипът на FreshBox“.\"\n }\n];\nif (SECTIONS.length === 0) throw new Error('Handbook is empty');\nreturn SECTIONS.map((s, i) => ({ json: { section_id: i + 1, section: s.section, content: `${s.section}\\n${s.text}`, source: 'freshbox-handbook', version: '2026-09' } }));\n"
+      },
+      "id": "f8de1a31-ace2-57cc-92e9-c34c888b8386",
+      "name": "Handbook sections",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        520,
+        0
+      ],
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "d69b751b-1c5e-5b2f-8642-cafe14cefc29",
+              "leftValue": "={{ $input.all().length > 0 && !!$json.content }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "d69b751b-1c5e-5b2f-8642-cafe14cefc29",
+      "name": "Has sections?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        780,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "errorMessage": "Наръчникът е празен – няма какво да се зареди в kb_documents."
+      },
+      "id": "8bc8953a-52f2-55f1-92c2-90f6832b3951",
+      "name": "Stop: empty handbook",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        1040,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "insert",
+        "tableName": {
+          "__rl": true,
+          "value": "kb_documents",
+          "mode": "list",
+          "cachedResultName": "kb_documents"
+        },
+        "options": {
+          "queryName": "match_kb_documents"
+        }
+      },
+      "id": "4697a89a-2f6d-5296-a4a7-53c6fb003ff0",
+      "name": "Insert into kb_documents",
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreSupabase",
+      "typeVersion": 1.3,
+      "position": [
+        1040,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-embedding-001"
+      },
+      "id": "f4c10c45-1ca3-5470-a14f-39bf16cbdf91",
+      "name": "Gemini embeddings",
+      "type": "@n8n/n8n-nodes-langchain.embeddingsGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        936,
+        280
+      ]
+    },
+    {
+      "parameters": {
+        "jsonMode": "expressionData",
+        "jsonData": "={{ $json.content }}",
+        "textSplittingMode": "custom",
+        "options": {
+          "metadata": {
+            "metadataValues": [
+              {
+                "name": "source",
+                "value": "={{ $json.source }}"
+              },
+              {
+                "name": "section",
+                "value": "={{ $json.section }}"
+              },
+              {
+                "name": "section_id",
+                "value": "={{ $json.section_id }}"
+              },
+              {
+                "name": "version",
+                "value": "={{ $json.version }}"
+              }
+            ]
+          }
+        }
+      },
+      "id": "4d75974c-9194-5932-a354-5d64554dc44b",
+      "name": "Handbook loader",
+      "type": "@n8n/n8n-nodes-langchain.documentDefaultDataLoader",
+      "typeVersion": 1.1,
+      "position": [
+        1144,
+        280
+      ]
+    },
+    {
+      "parameters": {
+        "chunkSize": 700,
+        "chunkOverlap": 100,
+        "options": {}
+      },
+      "id": "dc455160-faac-57a2-a4e0-fffbba2488c8",
+      "name": "Text splitter",
+      "type": "@n8n/n8n-nodes-langchain.textSplitterRecursiveCharacterTextSplitter",
+      "typeVersion": 1,
+      "position": [
+        1144,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: { inserted_chunks: $input.all().length, source: 'freshbox-handbook' } }];\n"
+      },
+      "id": "5e484ed0-94fd-586a-b08c-961676a251b3",
+      "name": "Summary",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1300,
+        0
+      ],
+      "executeOnce": true
+    }
+  ],
+  "connections": {
+    "Run ingest": {
+      "main": [
+        [
+          {
+            "node": "Delete old handbook chunks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delete old handbook chunks": {
+      "main": [
+        [
+          {
+            "node": "Handbook sections",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Handbook sections": {
+      "main": [
+        [
+          {
+            "node": "Has sections?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has sections?": {
+      "main": [
+        [
+          {
+            "node": "Insert into kb_documents",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Stop: empty handbook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini embeddings": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Insert into kb_documents",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Handbook loader": {
+      "ai_document": [
+        [
+          {
+            "node": "Insert into kb_documents",
+            "type": "ai_document",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Text splitter": {
+      "ai_textSplitter": [
+        [
+          {
+            "node": "Handbook loader",
+            "type": "ai_textSplitter",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Insert into kb_documents": {
+      "main": [
+        [
+          {
+            "node": "Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all",
+    "saveManualExecutions": true,
+    "timezone": "Europe/Sofia",
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}
