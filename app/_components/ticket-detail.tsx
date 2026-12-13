@@ -57,7 +57,7 @@ export default function TicketDetail({ ticket, session, onClose }: { ticket: Tic
   const options = Array.from(new Set<Status>([ticket.status, ...STAFF_SETTABLE_STATUSES]));
 
   return (
-    <div className="flex h-full flex-col">
+    <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex items-start justify-between gap-3 border-b border-gray-200 p-4">
         <div>
           <div className="font-mono text-lg font-bold">{ticket.ticket_number}</div>
@@ -67,7 +67,7 @@ export default function TicketDetail({ ticket, session, onClose }: { ticket: Tic
         </div>
         <button onClick={onClose} className="rounded-lg px-3 py-2 text-sm text-gray-600 hover:bg-gray-100" aria-label="Затвори">✕</button>
       </div>
-      <div className="flex-1 space-y-5 overflow-y-auto p-4">
+      <div className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain p-4">
         <section>
           <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-gray-500">Съобщение на клиента</h3>
           <p className="whitespace-pre-wrap rounded-xl bg-gray-50 p-3 text-sm">{ticket.message}</p>

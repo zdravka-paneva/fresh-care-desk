@@ -194,7 +194,7 @@ export default function Dashboard({ session, staff, onSignOut }: { session: Sess
             </div>
             {current && (
               <aside className="lg:col-span-2">
-                <div className="sticky top-4 max-h-[calc(100vh-2rem)] overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
+                <div className="sticky top-4 flex max-h-[calc(100dvh-2rem)] flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
                   <TicketDetail key={current.id} ticket={current} session={session} onClose={() => setSelected(null)} />
                 </div>
               </aside>

@@ -204,7 +204,9 @@ return [{ json: {
   photo_path: c.photo_path,
   photo_description: c.photo_description,
   urgency: 'Medium',
-  ai_summary: 'Открит опит за манипулация на AI (prompt injection) – запитването не е обработено автоматично.',
+  ai_summary: (c.guard?.regex_hit || c.guard?.llm_hit || c.photo_injection)
+    ? 'Открит опит за манипулация на AI (prompt injection) – запитването не е обработено автоматично.'
+    : 'Проверката за сигурност не беше достъпна – запитването не е обработено автоматично (fail closed).',
   compensation_requested: false,
   injection_detected: true,
   days_since_delivery: c.days_since_delivery,
