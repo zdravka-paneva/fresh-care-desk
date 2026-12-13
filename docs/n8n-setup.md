@@ -1,5 +1,7 @@
 # n8n: импорт и ръчни стъпки
 
+Тествано за self-hosted **n8n 2.41.x** (HTTPS). В n8n 2.x промените се пускат в production с **Publish** (не с превключвателя Active от 1.x).
+
 Стойности на ключове никъде в репото и в чата. Всичко по-долу се въвежда само в n8n Credentials, в Supabase SQL Editor или във Vercel env.
 
 ## 1. Credentials (n8n → Credentials → Add)
@@ -44,7 +46,7 @@ alter role fcd_memory  with login password '<друга дълга случай�
 ## 4. Активиране и първо зареждане
 
 1. Пусни **WF-1** ръчно (Execute workflow). Изтрива старите редове с `metadata.source = freshbox-handbook` и зарежда наново 7-те секции → без дубликати при повторно пускане. Провери: `select count(*) from kb_documents` = 7 (или повече chunk-а, ако секция е разделена).
-2. Активирай WF-2, WF-3, WF-4, WF-5, WF-6, WF-7, WF-9 (WF-3 е sub-workflow, но трябва да е активен/публикуван, за да се вика от production изпълнение).
+2. **Publish** на WF-2, WF-3, WF-4, WF-5, WF-6, WF-7, WF-9. WF-3 е sub-workflow, но също трябва да е публикуван: production изпълнението на WF-2 вика публикуваната му версия.
 3. Vercel env: `N8N_BASE_URL` = базовият URL на n8n (без `/webhook`), `N8N_WEBHOOK_SECRET` = стойността от Header Auth (маркирай като Sensitive), плюс двете `NEXT_PUBLIC_SUPABASE_*`. Redeploy.
 
 ## 5. Бърза проверка с curl
