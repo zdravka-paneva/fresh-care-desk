@@ -9,7 +9,7 @@
 Пет слоя:
 1. **Лимити на входа:** съобщение ≤ 2000 знака, снимка ≤ 5 MB и само JPG/PNG/WEBP (bucket + magic bytes).
 2. **Regex prefilter** (BG/EN/DE) в Code нод.
-3. **LLM класификатор** (Basic LLM Chain, gemini-2.5-flash-lite, temperature 0, Structured Output) – първата AI стъпка. Праг 0.7. Fail closed: ако класификаторът не отговори, запитването отива в Manual review.
+3. **LLM класификатор** (Basic LLM Chain, gemini-3.5-flash-lite, temperature 0, Structured Output) – първата AI стъпка. Праг 0.7. Fail closed: ако класификаторът не отговори, запитването отива в Manual review.
 4. **Vision стъпката** връща `visible_text_instructions` за текст в снимката; при `true` → лог с `source_field = photo`.
 5. **Hardening на агента:** съобщението е в `<customer_message>` тагове и е DATA; агентът връща `suspicious_instructions_found`.
 

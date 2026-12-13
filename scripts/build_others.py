@@ -523,7 +523,7 @@ def wf6(root):
     CHAIN(w, "Injection guard", "=<manager_message>{{ $('Normalize input').first().json.message_for_ai }}</manager_message>",
           read_prompt(root, "assistant-guard.md"), (8, 0), retryOnFail=True, maxTries=3, waitBetweenTries=2000,
           onError="continueErrorOutput")
-    GEMINI(w, "Gemini flash-lite (guard)", "models/gemini-2.5-flash-lite", (7.6, 1.4))
+    GEMINI(w, "Gemini flash-lite (guard)", "models/gemini-3.5-flash-lite", (7.6, 1.4))
     PARSER(w, "Guard output", {"type": "object", "required": ["is_injection", "score", "injected_text", "reason"],
                                "properties": {"is_injection": {"type": "boolean"},
                                               "score": {"type": "number", "minimum": 0, "maximum": 1},
@@ -541,7 +541,7 @@ def wf6(root):
         "promptType": "define", "text": "={{ $('Normalize input').first().json.message }}",
         "options": {"systemMessage": read_prompt(root, "assistant-agent.md"), "maxIterations": 8},
     }, (12.4, 1.2), retryOnFail=True, maxTries=2, waitBetweenTries=3000, onError="continueErrorOutput")
-    GEMINI(w, "Gemini flash (agent)", "models/gemini-2.5-flash", (11.6, 2.8))
+    GEMINI(w, "Gemini flash (agent)", "models/gemini-3.5-flash", (11.6, 2.8))
     w.add("Chat memory", "@n8n/n8n-nodes-langchain.memoryPostgresChat", 1.3, {
         "sessionIdType": "customKey", "sessionKey": "={{ $('Normalize input').first().json.memory_key }}",
         "tableName": "n8n_chat_histories", "contextWindowLength": 10}, (12.2, 2.8))
@@ -664,7 +664,7 @@ def wf7(root):
             "summarizationMethod": "stuff",
             "prompt": "Ти си анализатор на обслужването на клиенти във FreshBox. Напиши кратък дневен отчет на български за мениджъра (до 180 думи): общ брой запитвания, рекламации и компенсации по вид кутия, спешни случаи и повтарящи се проблеми. Използвай само числата от данните, не измисляй.\n\nДанни:\n\"{text}\"\n\nОТЧЕТ:"}}},
     }, (6, 0), retryOnFail=True, maxTries=3, waitBetweenTries=3000)
-    GEMINI(w, "Gemini flash", "models/gemini-2.5-flash", (6, 1.4))
+    GEMINI(w, "Gemini flash", "models/gemini-3.5-flash", (6, 1.4))
     CODE(w, "Report email", REPORT_EMAIL_JS, (7, 0))
     GMAIL_SEND(w, "Email manager", (8, 0), retryOnFail=True, maxTries=3, waitBetweenTries=3000)
     L = w.link
