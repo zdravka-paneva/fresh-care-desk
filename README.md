@@ -42,6 +42,8 @@ Supabase: deliveries, staff, tickets, security_log, error_log, kb_documents (pgv
 
 Retry On Fail е включен на AI, Supabase и Gmail нодовете; очакваните грешки минават през error outputs.
 
+JSON файловете в `n8n/` са точно тези, които са импортирани и тествани на живо (n8n 2.41.6); генерират се от `scripts/build_n8n.py`. Те не съдържат credentials и лични имейли: след импорт се избират credentials по име и се попълват полетата в нода **Config** (виж [`docs/n8n-setup.md`](docs/n8n-setup.md)).
+
 ## Променливи и credentials (само имена)
 
 **Vercel (server-only):** `N8N_BASE_URL`, `N8N_WEBHOOK_SECRET` (Sensitive)
