@@ -54,6 +54,10 @@ curl -s -o /dev/null -w "%{http_code}\n" -X POST "$N8N_BASE_URL/webhook/fcd-inta
 ```
 Очаквано: `403` (без секрет). Със секрет и празно тяло: `400 VALIDATION`.
 
+Случаи 1 и 2 (FB-30411, FB-30412) ползват имейла на собственика на проекта, сложен само в базата. Задай го преди пускане:
+```bash
+export OWN_EMAIL='<имейлът от deliveries за FB-30411>'
+```
 ```bash
 python3 scripts/run_cases.py test-data/cases.json --url "$N8N_BASE_URL/webhook/fcd-intake" --secret-env N8N_WEBHOOK_SECRET --json
 ```

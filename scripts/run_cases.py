@@ -15,6 +15,7 @@ Reserved keys:
   expect_code        expected body.code for errors (e.g. "UNKNOWN_EMPLOYEE")
   json               true -> send this case as application/json
 The secret is read from an environment variable (never pass it on the command line).
+String values like "${OWN_EMAIL}" are replaced from the environment (keeps real addresses out of the repo).
 Exit code 1 if any case fails. Stdlib only.
 """
 import argparse
@@ -82,7 +83,10 @@ def main():
 
     failed = 0
     for c in cases:
-        fields = {k: v for k, v in c.items() if k not in RESERVED}
+        fields = {k: (os.path.expandvars(v) if isinstance(v, str) else v) for k, v in c.items() if k not in RESERVED}
+        missing = [k for k, v in fields.items() if isinstance(v, str) and "${" in v]
+        if missing:
+            sys.exit(f"case {c.get('id')}: set the env var used in {missing}")
         as_json = a.json or c.get("json") is True
         if as_json:
             body, ctype = json.dumps(fields, ensure_ascii=False).encode(), "application/json"
