@@ -135,7 +135,7 @@ Supabase: Postgres + pgvector + Auth + Storage (private) + Realtime · RLS на 
 | 4 | Деплой Vercel + env | ✅ |
 | 5 | Ръчни стъпки в n8n (credentials, импорт, активиране) – **потребителят** | ✅ |
 | 6 | Тестове 1–17, поправки | ✅ ([резултати](test-results.md)) |
-| 7 | /code-review + CSO security review, поправки | ✅ (1-ви кръг; 2-ри след тестовете) |
+| 7 | /code-review + CSO security review, поправки | ✅ (2 кръга) |
 | 8 | README, експорт, предаване | |
 
 ## Ръчни стъпки, които са твои (без ключове в чата)

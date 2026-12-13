@@ -19,3 +19,6 @@ npm-debug.log*
 test-data/private/
 __pycache__/
 *.pyc
+
+# local security reports (gstack /cso)
+.gstack/

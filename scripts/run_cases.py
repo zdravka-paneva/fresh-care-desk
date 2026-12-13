@@ -20,6 +20,7 @@ Exit code 1 if any case fails. Stdlib only.
 """
 import argparse
 import json
+import re
 import mimetypes
 import os
 import sys
@@ -86,8 +87,10 @@ def main():
     for i, c in enumerate(cases):
         if i and a.pause:
             time.sleep(a.pause)
-        fields = {k: (os.path.expandvars(v) if isinstance(v, str) else v) for k, v in c.items() if k not in RESERVED}
-        missing = [k for k, v in fields.items() if isinstance(v, str) and "${" in v]
+        # only ${NAME} placeholders are replaced (a "$" inside a test message stays as it is)
+        fields = {k: (re.sub(r"\$\{(\w+)\}", lambda m: os.environ.get(m.group(1), m.group(0)), v) if isinstance(v, str) else v)
+                  for k, v in c.items() if k not in RESERVED}
+        missing = [k for k, v in fields.items() if isinstance(v, str) and re.search(r"\$\{\w+\}", v)]
         if missing:
             sys.exit(f"case {c.get('id')}: set the env var used in {missing}")
         as_json = a.json or c.get("json") is True
