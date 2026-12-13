@@ -17,3 +17,5 @@ next-env.d.ts
 .DS_Store
 npm-debug.log*
 test-data/private/
+__pycache__/
+*.pyc
