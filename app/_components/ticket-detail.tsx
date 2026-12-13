@@ -67,7 +67,7 @@ export default function TicketDetail({ ticket, session, onClose }: { ticket: Tic
         </div>
         <button onClick={onClose} className="rounded-lg px-3 py-2 text-sm text-gray-600 hover:bg-gray-100" aria-label="Затвори">✕</button>
       </div>
-      <div className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain p-4">
+      <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-4">
         <section>
           <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-gray-500">Съобщение на клиента</h3>
           <p className="whitespace-pre-wrap rounded-xl bg-gray-50 p-3 text-sm">{ticket.message}</p>
@@ -125,7 +125,7 @@ export default function TicketDetail({ ticket, session, onClose }: { ticket: Tic
         <section className="rounded-xl border border-gray-200 p-3">
           <h3 className="mb-2 text-sm font-semibold">Смяна на статус</h3>
           <div className="flex gap-2">
-            <select value={status} onChange={(e) => setStatus(e.target.value as Status)} className="min-h-11 flex-1 rounded-xl border border-gray-300 bg-white px-3">
+            <select value={status} onChange={(e) => setStatus(e.target.value as Status)} className="min-h-11 min-w-0 flex-1 rounded-xl border border-gray-300 bg-white px-3">
               {options.map((s) => (
                 <option key={s} value={s} disabled={!STAFF_SETTABLE_STATUSES.includes(s)}>{STATUS_BG[s]} ({s})</option>
               ))}
