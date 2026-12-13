@@ -132,9 +132,9 @@ Supabase: Postgres + pgvector + Auth + Storage (private) + Realtime · RLS на 
 | 1 | Supabase проект + схема през MCP + seed + advisors | ✅ |
 | 2 | n8n JSON-и (WF-1…WF-9) + промптове + `check_n8n.py` | ✅ |
 | 3 | Next.js фронтенд (форма, track, табло, асистент) | ✅ |
-| 4 | Деплой Vercel + env | ⏳ |
-| 5 | Ръчни стъпки в n8n (credentials, импорт, активиране) – **потребителят** | |
-| 6 | Тестове 1–17, поправки | |
+| 4 | Деплой Vercel + env | ✅ |
+| 5 | Ръчни стъпки в n8n (credentials, импорт, активиране) – **потребителят** | ✅ |
+| 6 | Тестове 1–17, поправки | ✅ ([резултати](test-results.md)) |
 | 7 | /code-review + CSO security review, поправки | ✅ (1-ви кръг; 2-ри след тестовете) |
 | 8 | README, експорт, предаване | |
 

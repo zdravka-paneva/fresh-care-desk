@@ -3,7 +3,7 @@
 Клиентът на FreshBox пише от телефона си (име, имейл, номер на доставка, съобщение, по желание снимка) и веднага получава номер на запитване. n8n проверява доставката, разпознава отдела, настроението и спешността с AI, прилага детерминистично правилата R1–R8 от данните в базата и съставя отговор само от наръчника (RAG). Простите случаи се отговарят автоматично по имейл, останалите чакат одобрение от човек (Gmail), а екипът ги вижда на живо в табло.
 
 - **Live:** https://fresh-care-desk.vercel.app · вход за служители: `/staff` (тестови акаунти – в имейла за предаване, не в репото)
-- **Условие:** [`docs/assignment.md`](docs/assignment.md) · **План:** [`docs/implementation-plan.md`](docs/implementation-plan.md) · **Решения:** [`docs/adr/`](docs/adr) · **n8n настройка:** [`docs/n8n-setup.md`](docs/n8n-setup.md)
+- **Условие:** [`docs/assignment.md`](docs/assignment.md) · **План:** [`docs/implementation-plan.md`](docs/implementation-plan.md) · **Решения:** [`docs/adr/`](docs/adr) · **n8n настройка:** [`docs/n8n-setup.md`](docs/n8n-setup.md) · **Тестове:** [`docs/test-results.md`](docs/test-results.md) (17/17 на живо)
 
 ## Архитектура
 
@@ -100,4 +100,4 @@ python3 scripts/run_cases.py test-data/cases.json --url "$N8N_BASE_URL/webhook/f
 | 9–10 | Разминаване с API договора и CLAUDE.md | Договорът и правилата са обновени |
 
 **/security-review (CSO)** – няма HIGH/MEDIUM уязвимости с увереност ≥ 8/10. Проверено: zod + whitelist на отговорите, Header Auth на всички webhook-и, повторна проверка на служител/мениджър в n8n, без PostgREST filter injection, фиксиран хост при сваляне на снимката (без SSRF/path traversal), имейли само към адреса от `deliveries` или от Config, RLS/grants за anon и не-служители, column grant + guard trigger за служители, `fcd_readonly` само SELECT на избрани колони, отделна памет за всеки мениджър, без `dangerouslySetInnerHTML`, без ключове в репото.
-Бележки под прага (за production): линковете за одобрение от Gmail „Send and Wait“ трябва да са подписани (нова версия на n8n); проследяването е по номер + имейл (по условие) с rate limit; R1 потвърждава дали номер и имейл си съвпадат (ниско въздействие).
+Бележки под прага (за production): линковете за одобрение от Gmail „Send and Wait“ са подписани (`signature=`, проверено на n8n 2.41.6); проследяването е по номер + имейл (по условие) с rate limit; R1 потвърждава дали номер и имейл си съвпадат (ниско въздействие).
