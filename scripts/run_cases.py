@@ -27,7 +27,7 @@ import urllib.error
 import urllib.request
 import uuid
 
-RESERVED = {"id", "note", "file", "expect_http", "expect_status", "expect_code", "json"}
+RESERVED = {"id", "note", "file", "expect_http", "expect_status", "expect_code", "json", "expect_db"}
 
 
 def multipart(fields, file_path):
