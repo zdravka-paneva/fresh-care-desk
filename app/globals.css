@@ -1,0 +1,17 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --color-brand-50: #effaf3;
+  --color-brand-100: #d8f3e2;
+  --color-brand-500: #23a35a;
+  --color-brand-600: #1b8a4b;
+  --color-brand-700: #166e3d;
+  --color-brand-900: #0d3f24;
+}
+
+html { -webkit-text-size-adjust: 100%; }
+body { background: #f6f8f7; color: #18211c; }
+input, textarea, select, button { font: inherit; }
+/* iOS: 16px inputs avoid auto-zoom */
+input, textarea, select { font-size: 16px; }
